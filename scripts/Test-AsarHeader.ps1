@@ -108,6 +108,60 @@ try {
 
     $picked = Select-HealthyAsarBackup -ResourcesDir $resources -CurrentAsar $current
     Assert-True ($picked.Name -eq 'app.asar.bak-good') 'selector skips broken names and empty stubs'
+
+    $garbage = Join-Path $resources 'garbage.asar'
+    [System.IO.File]::WriteAllBytes($garbage, (New-Object byte[] 32))
+    Assert-True (-not (Test-AsarTreeSitterIndex -Path $garbage)) 'unreadable header counts as missing'
+    Assert-True (-not (Test-AsarTreeSitterIndex -Path (Join-Path $resources 'missing.asar'))) 'missing file counts as not healthy'
+
+    $lockedPath = Join-Path $resources 'locked.asar'
+    New-FakeAsar -Path $lockedPath -Json $healthyJson
+    $lock = [System.IO.File]::Open($lockedPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::None)
+    try {
+        $threw = $false
+        try {
+            [void](Test-AsarTreeSitterIndex -Path $lockedPath)
+        }
+        catch {
+            $threw = $true
+        }
+        Assert-True $threw 'locked archive is not treated as a bad header'
+    }
+    finally {
+        $lock.Dispose()
+    }
+
+    Remove-Item -LiteralPath $current -Force
+    New-FakeAsar -Path $current -Json $brokenJson
+    $corruptBak = Join-Path $resources 'app.asar.bak-corrupt'
+    [System.IO.File]::WriteAllBytes($corruptBak, (New-Object byte[] 64))
+    (Get-Item -LiteralPath $corruptBak).LastWriteTime = (Get-Date).AddHours(1)
+    (Get-Item -LiteralPath $goodBak).LastWriteTime = (Get-Date).AddHours(-1)
+    $namesBeforeWhatIf = @(Get-ChildItem -LiteralPath $resources -File | ForEach-Object { $_.Name })
+    $bytesBeforeWhatIf = [System.IO.File]::ReadAllBytes($current)
+    $preview = Invoke-RestoreCase -ArgumentList @('-InstallRoot', $root, '-SkipStop', '-SkipLaunch', '-WhatIf')
+    $bytesAfterWhatIf = [System.IO.File]::ReadAllBytes($current)
+    $namesAfterWhatIf = @(Get-ChildItem -LiteralPath $resources -File | ForEach-Object { $_.Name })
+    Assert-True ($preview.Code -eq 0) 'whatif exits 0 when a healthy backup exists'
+    Assert-True ($preview.Out -match 'was not applied') 'whatif says the restore was not applied'
+    Assert-True (([System.BitConverter]::ToString($bytesBeforeWhatIf)) -eq ([System.BitConverter]::ToString($bytesAfterWhatIf))) 'whatif leaves current bytes'
+    Assert-True (($namesBeforeWhatIf -join ',') -eq ($namesAfterWhatIf -join ',')) 'whatif writes no files'
+
+    $skipped = Invoke-RestoreCase -ArgumentList @('-InstallRoot', $root, '-SkipStop', '-SkipLaunch')
+    Assert-True ($skipped.Code -eq 0) 'unreadable backup is skipped'
+    Assert-True ($skipped.Out -match 'app.asar.bak-good') 'older healthy backup is chosen'
+    Assert-True (Test-AsarTreeSitterIndex -Path $current) 'restore after a bad backup is healthy'
+
+    [System.IO.File]::WriteAllBytes($current, (New-Object byte[] 32))
+    $fromGarbage = Invoke-RestoreCase -ArgumentList @('-InstallRoot', $root, '-SkipStop', '-SkipLaunch')
+    Assert-True ($fromGarbage.Code -eq 0) 'unreadable current archive is restored'
+    Assert-True (Test-AsarTreeSitterIndex -Path $current) 'restored unreadable current is healthy'
+
+    Remove-Item -LiteralPath $goodBak -Force
+    [System.IO.File]::WriteAllBytes($current, (New-Object byte[] 32))
+    $noBak = Invoke-RestoreCase -ArgumentList @('-InstallRoot', $root, '-SkipStop', '-SkipLaunch')
+    Assert-True ($noBak.Code -eq 2) 'no healthy backup exits 2'
+    Assert-True ((Get-Item -LiteralPath $current).Length -eq 32) 'refused restore keeps the unreadable current file'
 }
 finally {
     if (Test-Path -LiteralPath $root) {
