@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Grok Bot asar recovery 1.1.1</title>
+  <title>Grok Bot asar recovery 1.1.2</title>
+  <meta name="description" content="How a broken app.asar hid the tree-sitter module, and how the restore script checks the archive before it copies." />
   <style>
     :root {
       --bg: #0b0f14;
@@ -223,6 +224,11 @@
       font-size: 14px;
       line-height: 1.4;
     }
+    .footer a:link,
+    .footer a:visited {
+      color: inherit;
+      text-decoration: none;
+    }
     .footer .badge {
       background: var(--blue-dim);
       border: 1px solid rgba(108,182,255,0.3);
@@ -245,7 +251,7 @@
         <p class="subtitle">
           A corrupted <code>app.asar</code> broke native dependency resolution.
           Restoring the pre-patch archive fixed launch in under a minute.
-          v1.1.1 leaves a healthy archive alone and will not copy a backup that is also missing tree-sitter.
+          v1.1.2 leaves a healthy archive alone and will not copy a backup that is also missing tree-sitter.
         </p>
       </div>
 
@@ -323,10 +329,10 @@
 
       <div class="footer">
         <div class="left">
-          Status: v1.1.1 checks the asar index before any copy<br>
-          Public runbook: github.com/Pitchfork-and-Torch/grok-bot-asar-recovery
+          Status: v1.1.2 checks the asar index before any copy<br>
+          Public runbook: <a href="https://github.com/Pitchfork-and-Torch/grok-bot-asar-recovery">github.com/Pitchfork-and-Torch/grok-bot-asar-recovery</a>
         </div>
-        <div class="badge">v1.1.1 refuses a broken restore</div>
+        <div class="badge">v1.1.2 refuses a broken restore</div>
       </div>
     </div>
   </div>

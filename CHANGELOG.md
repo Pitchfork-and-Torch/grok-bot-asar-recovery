@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.2 Skip an unreadable backup (2026-12-10)
+
+- A backup that is not a readable asar is skipped. The next backup is tried instead of stopping with an error.
+- A current app.asar that is not a readable asar is treated as missing tree-sitter, so a healthy backup can still be restored.
+- `-WhatIf` prints the copies it would make and leaves every file as it is. It no longer reports a failed restore.
+- The manual copy example names one backup file and uses `-LiteralPath`, so a wildcard cannot select the wrong file.
+
 ## v1.1.1 Card refresh (2026-10-11)
 
 The infographic and README stamps print 1.1.1.

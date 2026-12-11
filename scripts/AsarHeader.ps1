@@ -1,6 +1,8 @@
 # Reads an Electron asar header and reports whether tree-sitter is a real file.
 # A healthy index has dist/deps/tree-sitter/package.json with size greater than 0.
 # An empty directory stub has no size and is not healthy.
+# A file that is not a readable asar is not healthy.
+# If the file cannot be opened because it is locked or access is denied, that error is left to the caller.
 
 Set-StrictMode -Version Latest
 
@@ -58,7 +60,24 @@ function Get-AsarChild {
 
 function Test-AsarTreeSitterIndex {
     param([Parameter(Mandatory = $true)][string]$Path)
-    $header = Read-AsarHeaderObject -Path $Path
+    try {
+        $header = Read-AsarHeaderObject -Path $Path
+    }
+    catch [System.IO.FileNotFoundException] {
+        return $false
+    }
+    catch [System.IO.DirectoryNotFoundException] {
+        return $false
+    }
+    catch [System.IO.IOException] {
+        throw
+    }
+    catch [System.UnauthorizedAccessException] {
+        throw
+    }
+    catch {
+        return $false
+    }
     $dist = Get-AsarChild -Node $header -Name 'dist'
     $deps = Get-AsarChild -Node $dist -Name 'deps'
     $pkgDir = Get-AsarChild -Node $deps -Name 'tree-sitter'
